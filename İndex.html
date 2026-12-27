@@ -20336,8 +20336,23 @@ async function boot(){
 const pend={};function pending(id){return pend[id]}
 // ---- UI chrome
 const TABS=[['giris','Puan girişi'],['ogrd','Öğrenci değerlendirme'],['prog','Ders programı'],['bran','Branşlar'],['ozet','Aylık özet'],['veli','Veli raporu'],['vg','Veli görüşmeleri'],['plan','Kazanım planı'],['yil','Yıllık görünüm'],['olc','Fiziksel ölçümler'],['olcdeg','Ölçüm değerlendirme'],['duzen','Düzenleme']];
-function nav(){$('#nav').innerHTML=TABS.map(t=>`<button role="tab" data-t="${t[0]}" aria-selected="${S.tab===t[0]}">${t[1]}</button>`).join('')}
-$('#nav').onclick=e=>{const t=e.target.closest('button');if(t){S.tab=t.dataset.t;saveUI();render()}};
+const NAVG={degerlendirme:{label:'Değerlendirme',items:['ogrd','ozet','yil']},veli:{label:'Veli',items:['veli','vg']}};
+const navGroupOf=id=>Object.keys(NAVG).find(g=>NAVG[g].items.includes(id));
+function nav(){const seen={};$('#nav').innerHTML=TABS.map(t=>{const g=navGroupOf(t[0]);if(!g)return `<button role="tab" data-t="${t[0]}" aria-selected="${S.tab===t[0]}">${t[1]}</button>`;if(seen[g])return '';seen[g]=1;return `<button role="tab" data-g="${g}" aria-haspopup="true" aria-expanded="false" aria-selected="${NAVG[g].items.includes(S.tab)}">${NAVG[g].label} ▾</button>`}).join('');navMenuHide()}
+let navMenuEl=null,navTimer=null,navAt=0;
+function navMenuHide(){clearTimeout(navTimer);if(navMenuEl){navMenuEl.remove();navMenuEl=null}document.querySelectorAll('#nav [data-g]').forEach(x=>x.setAttribute('aria-expanded','false'))}
+function navMenuShow(btn){clearTimeout(navTimer);if(navMenuEl&&navMenuEl.dataset.g===btn.dataset.g)return;navMenuHide();const g=btn.dataset.g,r=btn.getBoundingClientRect(),d=document.createElement('div');d.dataset.g=g;d.setAttribute('role','menu');
+ d.style.cssText='position:fixed;z-index:50;left:'+Math.max(8,Math.min(r.left,innerWidth-200))+'px;top:'+(r.bottom+2)+'px;min-width:190px;background:var(--surface,#fff);border:1px solid var(--line,#ccc);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.18);padding:6px;display:flex;flex-direction:column;gap:2px';
+ d.innerHTML=NAVG[g].items.map(id=>`<button role="menuitem" data-t="${id}" aria-current="${S.tab===id}" style="text-align:left;border:0;border-radius:8px;padding:10px 12px;background:${S.tab===id?'var(--surface2,#e9ecea)':'transparent'};color:var(--ink,#222);font:${S.tab===id?'700':'500'} 14px var(--fb);cursor:pointer">${esc((TABS.find(t=>t[0]===id)||[])[1])}</button>`).join('');
+ d.onmouseenter=()=>clearTimeout(navTimer);d.onmouseleave=()=>{navTimer=setTimeout(navMenuHide,250)};d.onclick=e=>{const t=e.target.closest('button[data-t]');if(t){S.tab=t.dataset.t;saveUI();navMenuHide();render()}};
+ if(!document.getElementById('navcss')){const st=document.createElement('style');st.id='navcss';st.textContent='[role=menuitem][aria-current=false]:hover{background:var(--surface2,#eee)!important}[role=menuitem][aria-current=true]{box-shadow:inset 3px 0 0 var(--muted,#888)}';document.head.appendChild(st)}
+ document.body.appendChild(d);navMenuEl=d;navAt=Date.now();btn.setAttribute('aria-expanded','true')}
+$('#nav').onclick=e=>{const g=e.target.closest('button[data-g]');if(g){if(navMenuEl&&navMenuEl.dataset.g===g.dataset.g){if(Date.now()-navAt>700)navMenuHide()}else navMenuShow(g);return}const t=e.target.closest('button');if(t&&t.dataset.t){S.tab=t.dataset.t;saveUI();render()}};
+$('#nav').onmouseover=e=>{const g=e.target.closest('button[data-g]');if(g)navMenuShow(g);else if(e.target.closest('button'))navMenuHide()};
+$('#nav').onmouseleave=()=>{navTimer=setTimeout(navMenuHide,250)};
+document.addEventListener('click',e=>{if(navMenuEl&&!e.target.closest('#nav [data-g]')&&!navMenuEl.contains(e.target))navMenuHide()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')navMenuHide()});
+
 const monthChips=k=>`<details class="dd"><summary><span>Ay</span><b>${MONTHS[S[k]]??'Seçin'}</b></summary><div class="ddp">${[[0,5,'1. dönem'],[5,10,'2. dönem']].map(([a,b,t])=>`<div class="ddg"><span>${t}</span><div class="chips">${MONTHS.slice(a,b).map((m,i)=>`<button class="chip" data-k="${k}" data-v="${a+i}" aria-pressed="${S[k]===a+i}">${m}</button>`).join('')}</div></div>`).join('')}</div></details>`;
 const subeChips=(k,all)=>{const g={};SUBE.forEach(x=>{(g[x[0]]=g[x[0]]||[]).push(x)});return`<details class="dd"><summary><span>Şube</span><b>${esc(S[k]||'Tümü')}</b></summary><div class="ddp">${all?`<div class="ddg"><span>Tümü</span><div class="chips"><button class="chip" data-k="${k}" data-s="" aria-pressed="${S[k]===''}">Tüm şubeler</button></div></div>`:''}${Object.entries(g).map(([n,l])=>`<div class="ddg"><span>${n}. sınıf</span><div class="chips">${l.map(x=>`<button class="chip" data-k="${k}" data-s="${x}" aria-pressed="${S[k]===x}">${x}</button>`).join('')}</div></div>`).join('')}</div></details>`};
 document.addEventListener('click',e=>{const c=e.target.closest('.chip[data-k]');if(!c)return;const k=c.dataset.k;
